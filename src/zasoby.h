@@ -1,4 +1,4 @@
-/* zasoby.h - pamiec dzielona i semafory */
+/* zasoby.h - pamiec dzielona, semafory i kolejki komunikatow */
 #ifndef ZASOBY_H
 #define ZASOBY_H
 
@@ -16,6 +16,10 @@ enum {
     LICZBA_SEMAFOROW
 };
 
+/* kolejki 0-3 naleza do kas, piata sluzy do rozmow kasjera z klientem */
+#define KOLEJKA_ROZMOW  LICZBA_KAS
+#define LICZBA_KOLEJEK  (LICZBA_KAS + 1)
+
 /* to co lezy w pamieci dzielonej */
 typedef struct {
     Parametry parametry;
@@ -24,7 +28,7 @@ typedef struct {
     int w_kolejce[LICZBA_KAS];
 } Restauracja;
 
-/* Tworzy pamiec i semafory, ustawia wartosci poczatkowe. */
+/* Tworzy pamiec, semafory i kolejki, ustawia wartosci poczatkowe. */
 Restauracja *utworz_zasoby(const Parametry *p);
 
 /* Usuwa to, co udalo sie utworzyc. */

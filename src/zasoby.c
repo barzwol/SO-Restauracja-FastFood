@@ -1,6 +1,7 @@
-/* zasoby.c - tworzenie i usuwanie pamieci dzielonej i semaforow */
+/* zasoby.c - tworzenie i usuwanie zasobow IPC */
 #include <stdio.h>
 #include <sys/ipc.h>
+#include <sys/msg.h>
 #include <sys/sem.h>
 #include <sys/shm.h>
 
@@ -12,6 +13,7 @@
 /* numery do ftok, kazdy zasob musi miec inny */
 #define KLUCZ_PAMIEC   1
 #define KLUCZ_SEMAFORY 2
+#define KLUCZ_KOLEJKI  3   /* kolejki maja numery od 3 do 7 */
 
 /* w Linuksie trzeba to zdefiniowac samemu (man semctl) */
 union semun {
@@ -23,6 +25,9 @@ union semun {
 /* -1 = jeszcze nie utworzone */
 static int id_pamieci = -1;
 static int id_semaforow = -1;
+
+static int id_kolejek[LICZBA_KOLEJEK];
+static int ile_kolejek = 0;   /* ile juz utworzono */
 
 static key_t zrob_klucz(int numer)
 {
@@ -82,22 +87,43 @@ static void utworz_semafory(const Parametry *p)
         blad_systemowy("semctl SETALL");
 }
 
+static void utworz_kolejki(void)
+{
+    int i;
+
+    for (i = 0; i < LICZBA_KOLEJEK; i++) {
+        id_kolejek[i] = msgget(zrob_klucz(KLUCZ_KOLEJKI + i),
+                               IPC_CREAT | IPC_EXCL | PRAWA);
+        if (id_kolejek[i] == -1)
+            blad_systemowy("msgget");
+        ile_kolejek++;
+    }
+}
+
 Restauracja *utworz_zasoby(const Parametry *p)
 {
     Restauracja *r = utworz_pamiec(p);
 
     utworz_semafory(p);
+    utworz_kolejki();
     return r;
 }
 
 void usun_zasoby(void)
 {
+    int i;
+
     /* tu tylko perror, bo reszte i tak trzeba sprobowac usunac */
     if (id_pamieci != -1 && shmctl(id_pamieci, IPC_RMID, NULL) == -1)
         perror("shmctl IPC_RMID");
     if (id_semaforow != -1 && semctl(id_semaforow, 0, IPC_RMID) == -1)
         perror("semctl IPC_RMID");
+    for (i = 0; i < ile_kolejek; i++) {
+        if (msgctl(id_kolejek[i], IPC_RMID, NULL) == -1)
+            perror("msgctl IPC_RMID");
+    }
 
     id_pamieci = -1;
     id_semaforow = -1;
+    ile_kolejek = 0;
 }
