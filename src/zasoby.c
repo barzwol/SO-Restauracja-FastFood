@@ -1,0 +1,103 @@
+/* zasoby.c - tworzenie i usuwanie pamieci dzielonej i semaforow */
+#include <stdio.h>
+#include <sys/ipc.h>
+#include <sys/sem.h>
+#include <sys/shm.h>
+
+#include "bledy.h"
+#include "zasoby.h"
+
+#define PRAWA 0600
+
+/* numery do ftok, kazdy zasob musi miec inny */
+#define KLUCZ_PAMIEC   1
+#define KLUCZ_SEMAFORY 2
+
+/* w Linuksie trzeba to zdefiniowac samemu (man semctl) */
+union semun {
+    int val;
+    struct semid_ds *buf;
+    unsigned short *array;
+};
+
+/* -1 = jeszcze nie utworzone */
+static int id_pamieci = -1;
+static int id_semaforow = -1;
+
+static key_t zrob_klucz(int numer)
+{
+    key_t klucz = ftok(".", numer);
+
+    if (klucz == -1)
+        blad_systemowy("ftok");
+    return klucz;
+}
+
+static Restauracja *utworz_pamiec(const Parametry *p)
+{
+    Restauracja *r;
+    int i;
+
+    /* IPC_EXCL - blad jesli segment juz jest, zeby nie wejsc w cudza symulacje */
+    id_pamieci = shmget(zrob_klucz(KLUCZ_PAMIEC), sizeof(Restauracja),
+                        IPC_CREAT | IPC_EXCL | PRAWA);
+    if (id_pamieci == -1)
+        blad_systemowy("shmget");
+
+    r = shmat(id_pamieci, NULL, 0);
+    if (r == (void *)-1)
+        blad_systemowy("shmat");
+
+    /* nowy segment jest wyzerowany, wiec ustawiam tylko to co nie jest zerem */
+    r->parametry = *p;
+    for (i = 0; i < MIN_KAS; i++)
+        r->kasa_czynna[i] = 1;
+
+    return r;
+}
+
+static void utworz_semafory(const Parametry *p)
+{
+    unsigned short wartosci[LICZBA_SEMAFOROW];
+    union semun arg;
+    int i;
+
+    id_semaforow = semget(zrob_klucz(KLUCZ_SEMAFORY), LICZBA_SEMAFOROW,
+                          IPC_CREAT | IPC_EXCL | PRAWA);
+    if (id_semaforow == -1)
+        blad_systemowy("semget");
+
+    wartosci[SEM_PAMIEC] = 1;
+    wartosci[SEM_MIEJSCA] = p->k;
+    wartosci[SEM_DRZWI] = 1;
+    wartosci[SEM_WC_DAMSKA] = 3;
+    wartosci[SEM_WC_MESKA] = 4;
+    wartosci[SEM_WC_NIEPELNOSPRAWNI] = 1;
+    wartosci[SEM_POJEMNIKI] = 0;
+    for (i = 0; i < LICZBA_PRODUKTOW; i++)
+        wartosci[SEM_POJEMNIKI] += p->pojemnosc[i];
+
+    arg.array = wartosci;
+    if (semctl(id_semaforow, 0, SETALL, arg) == -1)
+        blad_systemowy("semctl SETALL");
+}
+
+Restauracja *utworz_zasoby(const Parametry *p)
+{
+    Restauracja *r = utworz_pamiec(p);
+
+    utworz_semafory(p);
+    return r;
+}
+
+void usun_zasoby(void)
+{
+    /* tu tylko perror, bo reszte i tak trzeba sprobowac usunac */
+    if (id_pamieci != -1 && shmctl(id_pamieci, IPC_RMID, NULL) == -1)
+        perror("shmctl IPC_RMID");
+    if (id_semaforow != -1 && semctl(id_semaforow, 0, IPC_RMID) == -1)
+        perror("semctl IPC_RMID");
+
+    id_pamieci = -1;
+    id_semaforow = -1;
+}

@@ -6,6 +6,9 @@
 #define LICZBA_NAPOJOW    3
 #define LICZBA_PRODUKTOW  (LICZBA_DAN + LICZBA_NAPOJOW)
 
+#define LICZBA_KAS        4
+#define MIN_KAS           2   /* tyle kas dziala zawsze */
+
 /* opiekun z trojka dzieci zajmuje 4 miejsca */
 #define MIN_K             4
 /* zgloszenia wszystkich klientow musza sie zmiescic w jednej kolejce
