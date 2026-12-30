@@ -19,6 +19,10 @@
 #define MAX_POJEMNOSC     100
 #define DOMYSLNA_POJEMNOSC 10
 
+/* ile ms kucharz robi jedna porcje */
+#define MIN_GOTOWANIE     100
+#define MAX_GOTOWANIE     400
+
 /* tylu klientow moze istniec naraz jako procesy, reszta powstaje pozniej */
 #define MAX_ZYWYCH        500
 /* klienci + kierownik, obsluga, kucharz, generator i ich watki */

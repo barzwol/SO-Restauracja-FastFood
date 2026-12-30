@@ -1,4 +1,4 @@
-/* zasoby.c - tworzenie i usuwanie zasobow IPC */
+/* zasoby.c - tworzenie, dolaczanie i usuwanie zasobow IPC */
 #include <stdio.h>
 #include <sys/ipc.h>
 #include <sys/msg.h>
@@ -38,6 +38,15 @@ static key_t zrob_klucz(int numer)
     return klucz;
 }
 
+static Restauracja *podlacz_pamiec(void)
+{
+    Restauracja *r = shmat(id_pamieci, NULL, 0);
+
+    if (r == (void *)-1)
+        blad_systemowy("shmat");
+    return r;
+}
+
 static Restauracja *utworz_pamiec(const Parametry *p)
 {
     Restauracja *r;
@@ -49,9 +58,7 @@ static Restauracja *utworz_pamiec(const Parametry *p)
     if (id_pamieci == -1)
         blad_systemowy("shmget");
 
-    r = shmat(id_pamieci, NULL, 0);
-    if (r == (void *)-1)
-        blad_systemowy("shmat");
+    r = podlacz_pamiec();
 
     /* nowy segment jest wyzerowany, wiec ustawiam tylko to co nie jest zerem */
     r->parametry = *p;
@@ -107,6 +114,26 @@ Restauracja *utworz_zasoby(const Parametry *p)
     utworz_semafory(p);
     utworz_kolejki();
     return r;
+}
+
+Restauracja *dolacz_zasoby(void)
+{
+    /* bez IPC_CREAT - jak kierownik nie dziala, to ma byc blad */
+    id_pamieci = shmget(zrob_klucz(KLUCZ_PAMIEC), sizeof(Restauracja), 0);
+    if (id_pamieci == -1)
+        blad_systemowy("shmget");
+
+    id_semaforow = semget(zrob_klucz(KLUCZ_SEMAFORY), LICZBA_SEMAFOROW, 0);
+    if (id_semaforow == -1)
+        blad_systemowy("semget");
+
+    return podlacz_pamiec();
+}
+
+void odlacz_zasoby(Restauracja *r)
+{
+    if (shmdt(r) == -1)
+        blad_systemowy("shmdt");
 }
 
 void usun_zasoby(void)

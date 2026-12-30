@@ -31,6 +31,11 @@ typedef struct {
 /* Tworzy pamiec, semafory i kolejki, ustawia wartosci poczatkowe. */
 Restauracja *utworz_zasoby(const Parametry *p);
 
+/* Dla pozostalych programow: podlacza sie do tego, co utworzyl kierownik. */
+Restauracja *dolacz_zasoby(void);
+
+void odlacz_zasoby(Restauracja *r);
+
 /* Usuwa to, co udalo sie utworzyc. */
 void usun_zasoby(void);
 
