@@ -1,4 +1,5 @@
 /* zasoby.c - tworzenie, dolaczanie i usuwanie zasobow IPC */
+#include <errno.h>
 #include <stdio.h>
 #include <sys/ipc.h>
 #include <sys/msg.h>
@@ -6,6 +7,7 @@
 #include <sys/shm.h>
 
 #include "bledy.h"
+#include "sygnaly.h"
 #include "zasoby.h"
 
 #define PRAWA 0600
@@ -134,6 +136,27 @@ void odlacz_zasoby(Restauracja *r)
 {
     if (shmdt(r) == -1)
         blad_systemowy("shmdt");
+}
+
+int zmien_semafor(int numer, int zmiana)
+{
+    struct sembuf operacja;
+
+    operacja.sem_num = numer;
+    operacja.sem_op = zmiana;
+    operacja.sem_flg = 0;
+
+    while (semop(id_semaforow, &operacja, 1) == -1) {
+        /* kierownik usunal semafory, czyli restauracja zamknieta */
+        if (errno == EIDRM || errno == EINVAL)
+            return -1;
+        if (errno != EINTR)
+            blad_systemowy("semop");
+        if (koniec)
+            return -1;
+        /* EINTR bez konca (np. po Ctrl+Z i fg) - czekam dalej */
+    }
+    return 0;
 }
 
 void usun_zasoby(void)

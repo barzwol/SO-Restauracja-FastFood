@@ -19,6 +19,52 @@ static void gotuj(void)
         blad_systemowy("usleep");
 }
 
+/* Zwraca numer (0-8) losowego pojemnika, w ktorym jest miejsce. */
+static int losuj_pojemnik(const Restauracja *r)
+{
+    int wolne[LICZBA_PRODUKTOW];   /* numery niepelnych pojemnikow */
+    int ile = 0;                   /* ile ich znalazlem */
+    int i;
+
+    for (i = 0; i < LICZBA_PRODUKTOW; i++) {
+        if (r->pojemnik[i] < r->parametry.pojemnosc[i]) {
+            wolne[ile++] = i;
+        }
+    }
+
+    if (ile == 0)
+        return -1; /* brak wolnych pojemnikow */
+
+    return wolne[rand() % ile];
+}
+
+/* Odklada porcje do pojemnika. Zwraca -1, gdy trzeba konczyc. */
+static int odloz_porcje(Restauracja *r)
+{
+    int nr;
+
+    /* najpierw miejsce, potem pamiec. Odwrotnie kucharz moglby zasnac
+       z zajeta pamiecia i zablokowac wszystkich */
+    if (zmien_semafor(SEM_POJEMNIKI, -1) == -1)
+        return -1;
+    if (zmien_semafor(SEM_PAMIEC, -1) == -1)
+        return -1;
+
+    nr = losuj_pojemnik(r);
+    if (nr == -1) {
+        /* semafor przepuscil, wiec miejsce powinno byc */
+        fprintf(stderr, "Blad: semafor nie zgadza sie z pojemnikami\n");
+        zmien_semafor(SEM_PAMIEC, 1);
+        return -1;
+    }
+
+    r->pojemnik[nr]++;
+    printf("Kucharz: produkt %d, w pojemniku %d/%d\n",
+           nr + 1, r->pojemnik[nr], r->parametry.pojemnosc[nr]);
+
+    return zmien_semafor(SEM_PAMIEC, 1);
+}
+
 int main(void)
 {
     Restauracja *r;
@@ -32,7 +78,8 @@ int main(void)
 
     while (!koniec) {
         gotuj();
-        /* TODO: odlozyc porcje do pojemnika */
+        if (odloz_porcje(r) == -1)
+            break;
     }
 
     printf("Kucharz konczy prace\n");

@@ -36,6 +36,10 @@ Restauracja *dolacz_zasoby(void);
 
 void odlacz_zasoby(Restauracja *r);
 
+/* Zmienia semafor o podana wartosc: ujemna zajmuje (i w razie czego czeka),
+   dodatnia zwalnia. Zwraca -1, gdy trzeba juz konczyc prace. */
+int zmien_semafor(int numer, int zmiana);
+
 /* Usuwa to, co udalo sie utworzyc. */
 void usun_zasoby(void);
 
